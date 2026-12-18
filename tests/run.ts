@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { createThunder } from '../src/index.ts'
+import { sales } from '../examples/sales.ts'
+
+const list = [
+  { id: 'open', phrases: ['abrir archivo', 'abrir archivo', 'mostrar archivo'], route: '/open' },
+  { id: 'save', phrases: ['guardar archivo'], route: '/save' }
+] as const
+const engine = createThunder({ actions: list })
+const result = await engine.query('  ABRIR   archivo ')
+assert.equal(result.status, 'recognized')
+assert.equal(result.action, list[0])
+assert.equal(result.action?.route, '/open')
+assert.equal(result.candidates.length, 1)
+assert.equal(result.candidates[0]?.score, null)
+result.candidates.pop()
+assert.equal((await engine.query('abrir archivo')).candidates.length, 1)
+assert.equal((await engine.query('mostrar archivo')).action?.id, 'open')
+assert.equal((await engine.query('archivo')).status, 'ambiguous')
+assert.equal((await engine.query('archivo')).action, null)
+assert.equal((await engine.query('archivo')).candidates.length, 2)
+assert.equal((await createThunder({ actions: [] }).query('abc')).status, 'none')
+assert.equal((await createThunder({ actions: list, minScore: 100000 }).query('abrir')).status, 'none')
+assert.equal((await createThunder({ actions: list, prepare: () => null }).query('abrir archivo')).status, 'none')
+const shared = createThunder({ actions: [{ id: 'a', phrases: ['ver'] }, { id: 'b', phrases: ['VER'] }] })
+assert.equal((await shared.query('ver')).status, 'ambiguous')
+assert.throws(() => createThunder({ actions: [...list, ...list] }))
+assert.throws(() => createThunder({ actions: [{ id: 'x', phrases: [' '] }] }))
+assert.throws(() => createThunder({ actions: [{ id: 'x', phrases: [] }] }))
+assert.throws(() => createThunder({ actions: list, ambiguityRatio: 1.1 }))
+assert.throws(() => createThunder({ actions: list, minScore: NaN }))
+await assert.rejects(engine.query('abrir archivo', { signal: AbortSignal.abort() }), { name: 'AbortError' })
+const controller = new AbortController()
+const pending = engine.query('archiv', { signal: controller.signal })
+controller.abort()
+await assert.rejects(pending, { name: 'AbortError' })
+const parallel = await Promise.all(['abrir archiv', 'guardar archiv'].map(q => engine.query(q)))
+assert.deepEqual(parallel.map(r => r.action?.id), ['open', 'save'])
+assert.equal((await sales.query('recalcula los precios')).status, 'incomplete')
+assert.equal((await sales.query('actualizar precios = Max(A, B) × 2')).args?.expression, 'Max(A, B) × 2')
+assert.equal((await sales.query('bajar precios un 2,5%')).args?.percent, 2.5)
+assert.equal((await sales.query('aumentar presios 15%')).status, 'suggest')
+assert.equal((await sales.query('duplicar cantidades 15%')).status, 'incomplete')
+assert.equal((await sales.query('subir precios un 10%')).status, 'recognized')
+assert.equal((await sales.query('aplicar descuento del 10%')).status, 'ambiguous')
+console.log('Núcleo y ejemplo de ventas OK')

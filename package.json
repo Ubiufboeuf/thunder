@@ -1,0 +1,26 @@
+{
+  "name": "@mangufaf/thunder",
+  "version": "1.1.0",
+  "description": "Typed intent recognition with exact matching and fuzzy suggestions powered by Lake",
+  "keywords": ["intent", "commands", "fuzzy-search", "typescript"],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./es": { "types": "./dist/es.d.ts", "import": "./dist/es.js" }
+  },
+  "files": ["dist"],
+  "publishConfig": { "access": "public" },
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/run.ts && node intents.ts && node tests/es.ts",
+    "check": "npm run typecheck && npm test && npm run build",
+    "prepack": "npm run check"
+  },
+  "dependencies": { "@mangufaf/lake": "1.2.0" },
+  "devDependencies": { "@types/node": "24.19.5", "typescript": "6.0.3" }
+}
